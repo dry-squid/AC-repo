@@ -1,0 +1,342 @@
+<DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>플라시보 에어컨</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; }
+    body {
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      background: linear-gradient(135deg, #e2e8f0, #cbd5e1);
+      font-family: 'Malgun Gothic', -apple-system, BlinkMacSystemFont, sans-serif;
+      transition: background 0.8s ease;
+      overflow: hidden;
+      position: relative;
+    }
+    body.on {
+      background: linear-gradient(135deg, #dbeafe, #93c5fd);
+    }
+    /* 성에(서리) 효과 */
+    .frost {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      box-shadow: inset 0 0 120px rgba(255, 255, 255, 0);
+      transition: box-shadow 0.8s ease;
+      z-index: 10;
+    }
+    /* 찬 바람 캔버스 */
+    #windCanvas {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 1;
+    }
+    /* 에어컨 본체 */
+    .ac-unit {
+      position: relative;
+      z-index: 2;
+      width: 480px;
+      max-width: 92vw;
+      height: 150px;
+      background: linear-gradient(180deg, #ffffff 0%, #f1f5f9 85%, #e2e8f0 100%);
+      border-radius: 20px 20px 36px 36px;
+      box-shadow: 0 20px 45px rgba(15, 23, 42, 0.18), inset 0 2px 4px rgba(255,255,255,0.9);
+      padding: 20px 28px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      margin-bottom: 42px;
+    }
+    .ac-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .brand {
+      font-size: 13px;
+      font-weight: 700;
+      letter-spacing: 2px;
+      color: #64748b;
+    }
+    .display {
+      background: #0f172a;
+      color: #334155;
+      padding: 6px 14px;
+      border-radius: 10px;
+      font-family: monospace;
+      font-size: 20px;
+      font-weight: 700;
+      min-width: 90px;
+      text-align: center;
+      transition: color 0.3s, text-shadow 0.3s;
+    }
+    body.on .display {
+      color: #38bdf8;
+      text-shadow: 0 0 10px rgba(56, 189, 248, 0.8);
+    }
+    .vent {
+      width: 100%;
+      height: 26px;
+      background: #1e293b;
+      border-radius: 12px;
+      position: relative;
+      overflow: hidden;
+      box-shadow: inset 0 4px 8px rgba(0,0,0,0.6);
+    }
+    .louver {
+      position: absolute;
+      inset: 2px 6px;
+      background: linear-gradient(180deg, #f8fafc, #cbd5e1);
+      border-radius: 8px;
+      transform-origin: top center;
+      transform: rotateX(0deg);
+      transition: transform 0.6s ease;
+    }
+    body.on .louver {
+      transform: rotateX(70deg);
+    }
+    body.on.swing .louver {
+      animation: swingAnim 2.8s ease-in-out infinite;
+    }
+    @keyframes swingAnim {
+      0%, 100% { transform: rotateX(45deg); }
+      50% { transform: rotateX(82deg); }
+    }
+    /* 리모컨 */
+    .remote {
+      position: relative;
+      z-index: 2;
+      width: 260px;
+      background: #f8fafc;
+      border-radius: 26px;
+      padding: 20px;
+      box-shadow: 0 15px 35px rgba(15, 23, 42, 0.16), inset 0 2px 0 #ffffff;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+    .screen {
+      background: #cbd5e1;
+      border-radius: 12px;
+      padding: 12px 14px;
+      color: #64748b;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      transition: background 0.3s, color 0.3s;
+    }
+    body.on .screen {
+      background: #d1fae5;
+      color: #064e3b;
+    }
+    .screen-temp {
+      font-size: 32px;
+      font-weight: 800;
+      text-align: center;
+      line-height: 1.1;
+    }
+    .screen-meta {
+      display: flex;
+      justify-content: space-between;
+      font-size: 12px;
+      font-weight: 700;
+    }
+    .btn-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+    button {
+      border: none;
+      border-radius: 12px;
+      padding: 12px;
+      font-size: 14px;
+      font-weight: 700;
+      cursor: pointer;
+      background: #e2e8f0;
+      color: #1e293b;
+      transition: transform 0.1s, background 0.2s;
+    }
+    button:active { transform: scale(0.96); }
+    button:hover { background: #cbd5e1; }
+    .btn-power {
+      grid-column: span 2;
+      background: #ef4444;
+      color: #ffffff;
+      font-size: 15px;
+    }
+    .btn-power:hover { background: #dc2626; }
+    body.on .btn-power { background: #0ea5e9; }
+    body.on .btn-power:hover { background: #0284c7; }
+    .btn-sound.active { background: #3b82f6; color: #fff; }
+  </style>
+</head>
+<body>
+  <div class="frost" id="frost"></div>
+  <canvas id="windCanvas"></canvas>
+
+  <div class="ac-unit">
+    <div class="ac-top">
+      <div class="brand">COOL AI</div>
+      <div class="display" id="acDisplay">OFF</div>
+    </div>
+    <div class="vent">
+      <div class="louver"></div>
+    </div>
+  </div>
+
+  <div class="remote">
+    <div class="screen">
+      <div class="screen-meta">
+        <span id="modeText">냉방</span>
+        <span id="fanText">바람: 중</span>
+      </div>
+      <div class="screen-temp" id="screenTemp">24℃</div>
+    </div>
+
+    <div class="btn-row">
+      <button class="btn-power" id="powerBtn">전원 ON / OFF</button>
+      <button id="tempDown">온도 -</button>
+      <button id="tempUp">온도 +</button>
+      <button id="modeBtn">모드 변경</button>
+      <button id="fanBtn">바람 세기</button>
+      <button id="swingBtn">상하 스윙</button>
+      <button id="soundBtn" class="btn-sound">소리 OFF</button>
+    </div>
+  </div>
+
+  <script>
+    const body = document.body;
+    const acDisplay = document.getElementById('acDisplay');
+    const screenTemp = document.getElementById('screenTemp');
+    const modeText = document.getElementById('modeText');
+    const fanText = document.getElementById('fanText');
+    const frost = document.getElementById('frost');
+    const soundBtn = document.getElementById('soundBtn');
+
+    let isOn = false;
+    let temp = 24;
+    const modes = ['냉방', '제습', '송풍'];
+    let modeIdx = 0;
+    const fans = ['약', '중', '강', '터보'];
+    let fanIdx = 1;
+    let isSwing = false;
+    let soundOn = false;
+
+    // Web Audio API 백색소음
+    let audioCtx = null;
+    let gainNode = null;
+    function setupAudio() {
+      audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      const bufferSize = audioCtx.sampleRate * 2;
+      const noiseBuffer = audioCtx.createBuffer(1, bufferSize, audioCtx.sampleRate);
+      const output = noiseBuffer.getChannelData(0);
+      for (let i = 0; i < bufferSize; i++) output[i] = Math.random() * 2 - 1;
+
+      const whiteNoise = audioCtx.createBufferSource();
+      whiteNoise.buffer = noiseBuffer;
+      whiteNoise.loop = true;
+
+      const filter = audioCtx.createBiquadFilter();
+      filter.type = 'lowpass';
+      filter.frequency.value = 650;
+
+      gainNode = audioCtx.createGain();
+      gainNode.gain.value = 0;
+
+      whiteNoise.connect(filter);
+      filter.connect(gainNode);
+      gainNode.connect(audioCtx.destination);
+      whiteNoise.start(0);
+    }
+
+    function updateAudio() {
+      if (!gainNode) return;
+      const volume = (isOn && soundOn) ? 0.04 + fanIdx * 0.035 : 0;
+      gainNode.gain.setTargetAtTime(volume, audioCtx.currentTime, 0.2);
+    }
+
+    function updateUI() {
+      body.classList.toggle('on', isOn);
+      body.classList.toggle('swing', isOn && isSwing);
+      acDisplay.textContent = isOn ? `${temp}℃` : 'OFF';
+      screenTemp.textContent = `${temp}℃`;
+      modeText.textContent = modes[modeIdx];
+      fanText.textContent = `바람: ${fans[fanIdx]}`;
+      soundBtn.textContent = soundOn ? '소리 ON' : '소리 OFF';
+      soundBtn.classList.toggle('active', soundOn);
+
+      if (isOn && modeIdx === 0) {
+        const chill = Math.max(0, (26 - temp) / 10);
+        frost.style.boxShadow = `inset 0 0 ${80 + chill * 100}px rgba(255, 255, 255, ${0.15 + chill * 0.55})`;
+        body.style.background = `linear-gradient(135deg, hsl(205, 85%, ${92 - chill * 12}%), hsl(212, 90%, ${82 - chill * 16}%))`;
+      } else {
+        frost.style.boxShadow = 'inset 0 0 0 rgba(255,255,255,0)';
+        body.style.background = isOn
+          ? 'linear-gradient(135deg, #e0f2fe, #bae6fd)'
+          : 'linear-gradient(135deg, #e2e8f0, #cbd5e1)';
+      }
+      updateAudio();
+    }
+
+    document.getElementById('powerBtn').onclick = () => { isOn = !isOn; updateUI(); };
+    document.getElementById('tempDown').onclick = () => { if (temp > 16) temp--; updateUI(); };
+    document.getElementById('tempUp').onclick = () => { if (temp < 30) temp++; updateUI(); };
+    document.getElementById('modeBtn').onclick = () => { modeIdx = (modeIdx + 1) % modes.length; updateUI(); };
+    document.getElementById('fanBtn').onclick = () => { fanIdx = (fanIdx + 1) % fans.length; updateUI(); };
+    document.getElementById('swingBtn').onclick = () => { isSwing = !isSwing; updateUI(); };
+    soundBtn.onclick = () => {
+      if (!audioCtx) setupAudio();
+      if (audioCtx.state === 'suspended') audioCtx.resume();
+      soundOn = !soundOn;
+      updateUI();
+    };
+
+    // 찬 바람 파티클 캔버스
+    const canvas = document.getElementById('windCanvas');
+    const ctx = canvas.getContext('2d');
+    let particles = [];
+    function resize() {
+      canvas.width = window.innerWidth;
+      canvas.height = window.innerHeight;
+    }
+    window.addEventListener('resize', resize);
+    resize();
+
+    function loop() {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      if (isOn) {
+        const count = 1 + fanIdx;
+        for (let i = 0; i < count; i++) {
+          particles.push({
+            x: canvas.width / 2 + (Math.random() - 0.5) * 380,
+            y: canvas.height / 2 - 60,
+            vx: (Math.random() - 0.5) * (1.2 + fanIdx * 0.4),
+            vy: 2.5 + Math.random() * 2 + fanIdx * 1.4,
+            r: 2 + Math.random() * 5,
+            a: 0.45 + Math.random() * 0.35
+          });
+        }
+      }
+      particles.forEach((p) => {
+        p.x += p.vx;
+        p.y += p.vy;
+        p.a -= 0.008;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+        ctx.fillStyle = `rgba(255, 255, 255, ${Math.max(0, p.a)})`;
+        ctx.fill();
+      });
+      particles = particles.filter((p) => p.a > 0 && p.y < canvas.height + 20);
+      requestAnimationFrame(loop);
+    }
+    loop();
+  </script>
+</body>
+</html>
